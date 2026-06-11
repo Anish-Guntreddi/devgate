@@ -1,0 +1,58 @@
+# DevGate — prod-style local stack: Postgres + Redis + the FastAPI API.
+#
+#   docker compose up --build
+#
+# Reads variables from a top-level `.env` (see .env.example). The API container
+# uses the real Postgres + Redis services (no fakeredis / SQLite in this run).
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-devgate}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devgate}
+      POSTGRES_DB: ${POSTGRES_DB:-devgate}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-devgate}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "6379:6379"
+
+  api:
+    build:
+      # Build context is this directory so the image can copy both backend/ and
+      # sdk/ (the backend depends on the local SDK via ../sdk).
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://devgate:devgate@db:5432/devgate}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_EXPIRE_SECONDS: ${JWT_EXPIRE_SECONDS:-3600}
+      KEY_PREFIX_LIVE: ${KEY_PREFIX_LIVE:-dg_live}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:4173}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:

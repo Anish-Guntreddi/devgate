@@ -1,0 +1,15 @@
+[project]
+name = "devgate-sdk"
+version = "0.1.0"
+description = "DevGate Python SDK — clean, typed client for the DevGate gateway with retries and rate-limit handling."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.27",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["devgate"]
